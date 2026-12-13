@@ -83,6 +83,25 @@ textarea{min-height:96px;resize:vertical}
 .pad{padding:0 14px}
 #toast{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);background:#333;color:#fff;padding:10px 18px;border-radius:99px;font-size:14px;white-space:nowrap;z-index:4}
 #toast:empty{display:none}
+.sheet{padding:14px 10px}
+.sheet h2{font-size:17px;text-align:center}
+.sheet .sub{font-size:12px;color:var(--sub);text-align:right;margin:4px 0 8px}
+.sheet table{width:100%;border-collapse:collapse;font-size:12px}
+.sheet th,.sheet td{border:1px solid #999;padding:5px 4px;vertical-align:top;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}
+.sheet th{background:var(--card)}
+.sheet td.nw{white-space:nowrap}
+.sheet i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px}
+.sheet .sum{margin-top:12px;font-size:13px;line-height:1.9}
+.sheet .sum span{display:inline-block;margin-right:16px}
+@page{size:A4;margin:12mm}
+@media print{
+  header,nav,.fab,#toast,.noprint{display:none!important}
+  body{max-width:none;padding:0}
+  .sheet{padding:0}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  thead{display:table-header-group}
+  tr{break-inside:avoid}
+}
 </style>
 </head>
 <body>
@@ -244,7 +263,8 @@ function renderCal(){
   }
   // 表示中の月の合計。色のライン1本を1日と数える（夜勤は2日にまたがっても1本）
   const workDays=n=>data.filter(e=>e.author===n&&e.date.startsWith(view.month)).length;
-  h+=`</div><p class="total">${m}月の出勤日数</p>`+'<div class="legend">'+members.map(m=>`<span><i style="background:${esc(m.color)}"></i>${esc(m.name)} <b>${workDays(m.name)}日</b></span>`).join('')+'</div>';
+  h+=`</div><p class="total">${m}月の出勤日数</p>`+'<div class="legend">'+members.map(m=>`<span><i style="background:${esc(m.color)}"></i>${esc(m.name)} <b>${workDays(m.name)}日</b></span>`).join('')+'</div>'
+    +'<div class="pad"><button class="btn sec" data-print>この月を印刷する</button></div>';
   $('main').innerHTML=h;
 }
 function renderDay(){
@@ -268,7 +288,26 @@ function renderWhere(){
 }
 function renderList(){
   header('一覧');
-  $('main').innerHTML=[...data].sort(byTime).reverse().map(e=>card(e,true)).join('')||'<p class="empty">まだ登録がありません。</p>';
+  $('main').innerHTML=(data.length?'<div class="pad"><button class="btn sec" data-print>印刷する</button></div>':'')+[...data].sort(byTime).reverse().map(e=>card(e,true)).join('')||'<p class="empty">まだ登録がありません。</p>';
+}
+
+// 印刷画面：表示中の月を表にする。view.who が空なら全員
+function renderPrint(){
+  const [y,m]=view.month.split('-').map(Number);
+  header('印刷',back,`<button data-move="-1" aria-label="前の月">‹</button><button data-move="0" style="font-size:18px;font-weight:bold">${m}月</button><button data-move="1" aria-label="次の月">›</button>`);
+  const who=view.who||'';
+  const month=data.filter(e=>e.date.startsWith(view.month)).sort(byTime);
+  const names=[...new Set([...members.map(x=>x.name),...month.map(e=>e.author).filter(Boolean)])];
+  if(who&&!names.includes(who))names.push(who);
+  const rows=month.filter(e=>!who||e.author===who);
+  const note=e=>[e.helper&&`応援：${e.helper}`,e.memo,e.weather&&`天気：${e.weather}`,e.work&&`作業：${e.work}`,e.material&&`材料：${e.material}`].filter(Boolean).join('\n');
+  $('main').innerHTML=`<div class="pad noprint">
+  <label for="who">誰の分を印刷するか</label><select id="who"><option value="">全員</option>${names.map(n=>`<option ${n===who?'selected':''}>${esc(n)}</option>`).join('')}</select>
+  <button class="btn" data-doprint>印刷する・PDFで保存</button></div>
+  <div class="sheet"><h2>${y}年${m}月 現場予定・日報${who?`（${esc(who)}）`:''}</h2>
+  <p class="sub">株式会社アイバンズ</p>
+  ${rows.length?`<table><thead><tr><th>日付</th><th>時間</th>${who?'':'<th>担当</th>'}<th>現場</th><th>応援・備考</th></tr></thead><tbody>${rows.map(e=>`<tr><td class="nw">${shortDate(e.date)}</td><td class="nw">${esc(e.start)}〜<br>${esc(endText(e))}</td>${who?'':`<td><i style="background:${colorOf(e.author)}"></i>${esc(e.author)}</td>`}<td>${esc(e.site)}</td><td>${esc(note(e))}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">この月の登録はありません。</p>'}
+  <div class="sum"><b>出勤日数</b><br>${(who?[who]:names).map(n=>`<span>${esc(n)} ${month.filter(e=>e.author===n).length}日</span>`).join('')}</div></div>`;
 }
 
 const field=(label,name,value,type='text',attr='')=>`<label for="${name}">${label}</label><input id="${name}" name="${name}" type="${type}" value="${esc(value)}" ${attr}>`;
@@ -326,8 +365,8 @@ function entryText(e){
 }
 
 function render(){
-  !ready?renderLogin():view.mode==='form'?renderForm():view.mode==='day'?renderDay():view.tab==='where'?renderWhere():view.tab==='list'?renderList():view.tab==='members'?renderMembers():renderCal();
-  $('fab').hidden=!ready||view.mode==='form'||view.tab==='members';
+  !ready?renderLogin():view.mode==='form'?renderForm():view.mode==='day'?renderDay():view.mode==='print'?renderPrint():view.tab==='where'?renderWhere():view.tab==='list'?renderList():view.tab==='members'?renderMembers():renderCal();
+  $('fab').hidden=!ready||view.mode==='form'||view.mode==='print'||view.tab==='members';
   document.querySelector('nav').style.display=ready?'':'none';
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===view.tab));
 }
@@ -338,6 +377,9 @@ document.addEventListener('input',()=>{
   const n=$('night');if(!n)return;
   const e={date:$('date').value,start:$('start').value,end:$('end').value};
   n.textContent=e.date&&e.start&&e.end?nightNote(e):'';
+});
+document.addEventListener('change',ev=>{
+  if(ev.target.id==='who'){view.who=ev.target.value;render()}
 });
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b)return;
@@ -357,6 +399,8 @@ document.addEventListener('click',async ev=>{
     pass='';write(KEY+'-pass','');ready=false;admin=false;data=[];members=[];version++;
     go({tab:'cal',mode:null,date:null,id:null});
   }
+  else if('print' in d)go({mode:'print',who:''});
+  else if('doprint' in d)window.print();
   else if('shift' in d){
     const n=+d.shift;
     go({where:n?addDays(view.where||TODAY,n):TODAY});

@@ -1,6 +1,9 @@
 // ▼ 必ず自分たちだけの合言葉に変えてください（変えるまでアプリは開けません）
 const PASSWORD = 'ここを変える';
 
+// 保存先スプレッドシートのID（URLの /d/ と /edit の間）。
+// 「拡張機能」→「Apps Script」から開いた場合は空のままで大丈夫です
+const SPREADSHEET_ID = '';
 const SHEET_NAME = '予定';
 const FIELDS = ['id', 'date', 'site', 'start', 'end', 'helper', 'memo', 'author', 'weather', 'work', 'material', 'updated'];
 const HEADERS = ['ID', '日付', '現場名', '開始', '終了', '応援', '備考', '担当', '天気', '作業内容', '材料・道具', '更新番号'];
@@ -45,7 +48,7 @@ function apiMember(pass, name, color) {
 }
 
 function memberSheet_() {
-  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const book = book_();
   let sheet = book.getSheetByName('メンバー');
   if (!sheet) {
     sheet = book.insertSheet('メンバー');
@@ -96,6 +99,10 @@ function apiRemove(pass, id, base) {
   });
 }
 
+function book_() {
+  return SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+}
+
 function check_(pass) {
   if (PASSWORD === 'ここを変える') throw new Error('SETUP');
   if (pass !== PASSWORD) throw new Error('AUTH');
@@ -114,7 +121,7 @@ function locked_(fn) {
 }
 
 function sheet_() {
-  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const book = book_();
   let sheet = book.getSheetByName(SHEET_NAME);
   if (!sheet) {
     sheet = book.insertSheet(SHEET_NAME);

@@ -135,6 +135,8 @@ let members=SHARED?[]:loadMembers();
 const colorOf=n=>members.find(m=>m.name===n)?.color||'#8b8c87';
 let pass=read(KEY+'-pass')||'';
 let ready=!SHARED,busy=false,version=0;
+const ADMIN_NAME='相場勇樹';
+let admin=!SHARED; // 共有のときはGoogle側が判定する
 
 // 本文を文字列で送ると、GitHubのページからGoogleへそのまま届く
 const call=async(fn,...args)=>{
@@ -146,6 +148,7 @@ function explain(err){
   const m=String(err&&err.message||err);
   if(m.includes('AUTH')){ready=false;pass='';write(KEY+'-pass','');return '合言葉が違います'}
   if(m.includes('SETUP'))return 'Code.gs の合言葉を変更してください';
+  if(m.includes('FORBIDDEN'))return `管理者（${ADMIN_NAME}）だけができる操作です`;
   if(m.includes('CONFLICT'))return '他の人が先に更新しました。戻って開き直してください';
   return '通信できませんでした。もう一度お試しください';
 }
@@ -155,9 +158,9 @@ async function refresh(){
   try{
     const res=await call('apiList',pass);
     if(v!==version)return;
-    data=res.entries;members=res.members;
+    data=res.entries;members=res.members;admin=!!res.admin;
     // まだ誰も登録していなければ、最初にメンバー登録を開く
-    if(!ready&&!members.length)view.tab='members';
+    if(!ready&&!members.length&&admin)view.tab='members';
     ready=true;
   }catch(err){toast(explain(err))}
   if(view.mode!=='form'&&!document.querySelector('#name')?.value)render();
@@ -292,7 +295,7 @@ function renderForm(){
   ${area('使用した材料・道具','material',e.material,'maxlength="2000"')}
   </details>
   <button class="btn">保存</button>
-  ${found?'<button type="button" class="btn sec" data-copy>内容をコピー（トーク貼り付け用）</button><button type="button" class="btn del" data-delete>この予定を削除</button>':''}
+  ${found?'<button type="button" class="btn sec" data-copy>内容をコピー（トーク貼り付け用）</button>'+(admin?'<button type="button" class="btn del" data-delete>この予定を削除</button>':''):''}
   </form>`;
 }
 function renderMembers(){
@@ -300,11 +303,17 @@ function renderMembers(){
   const swatch=(c,on,attr)=>`<button type="button" class="sw ${on?'on':''}" style="background:${c}" aria-label="色 ${COLORS.indexOf(c)+1}" aria-pressed="${on}" ${attr}></button>`;
   const used=members.map(m=>m.color);
   view.color=view.color||COLORS.find(c=>!used.includes(c))||COLORS[0];
+  if(!admin){
+    $('main').innerHTML=members.map(m=>`<div class="member"><div class="name"><i style="background:${esc(m.color)}"></i><b>${esc(m.name)}</b></div></div>`).join('')
+    +`<p class="empty">メンバーの追加・削除は<br>管理者（${ADMIN_NAME}）だけができます。</p>`+(SHARED?'<div class="pad"><button class="btn sec" data-logout>合言葉を入れ直す（管理者の切り替え）</button></div>':'');
+    return;
+  }
   $('main').innerHTML=members.map(m=>`<div class="member"><div class="name"><i style="background:${esc(m.color)}"></i><b>${esc(m.name)}</b><button data-remove="${esc(m.name)}">削除</button></div>
   <div class="swatches">${COLORS.map(c=>swatch(c,c===m.color,`data-color="${c}" data-name="${esc(m.name)}"`)).join('')}</div></div>`).join('')
   +`<form id="member">${field('名前を追加','name','','text','required maxlength="20" autocomplete="off"')}
   <label>色を選ぶ</label><div class="swatches">${COLORS.map(c=>swatch(c,c===view.color,`data-pick="${c}"`)).join('')}</div>
-  <button class="btn">このメンバーを登録</button></form>`;
+  <button class="btn">このメンバーを登録</button></form>`
+  +(SHARED?`<p class="empty">管理者（${ADMIN_NAME}）として開いています。</p>`:'')+(SHARED?'<div class="pad"><button class="btn sec" data-logout>合言葉を入れ直す（管理者の切り替え）</button></div>':'');
 }
 function renderLogin(){
   header('現場日報');
@@ -343,6 +352,10 @@ document.addEventListener('click',async ev=>{
     try{await saveMember(d.remove||d.name,d.color||'');render()}
     catch(err){toast(explain(err));if(!ready)render()}
     busy=false;
+  }
+  else if('logout' in d){
+    pass='';write(KEY+'-pass','');ready=false;admin=false;data=[];members=[];version++;
+    go({tab:'cal',mode:null,date:null,id:null});
   }
   else if('shift' in d){
     const n=+d.shift;

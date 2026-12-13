@@ -4,6 +4,9 @@ const PASSWORD = 'ここを変える';
 // 保存先スプレッドシートのID（URLの /d/ と /edit の間）。
 // 「拡張機能」→「Apps Script」から開いた場合は空のままで大丈夫です
 const SPREADSHEET_ID = '';
+// ▼ 管理者（相場勇樹）だけの合言葉。上の合言葉とは別のものにする
+// この合言葉で開いた人だけが、予定の削除とメンバーの管理をできる
+const ADMIN_PASSWORD = '管理者の合言葉';
 const SHEET_NAME = '予定';
 const FIELDS = ['id', 'date', 'site', 'start', 'end', 'helper', 'memo', 'author', 'weather', 'work', 'material', 'updated'];
 const HEADERS = ['ID', '日付', '現場名', '開始', '終了', '応援', '備考', '担当', '天気', '作業内容', '材料・道具', '更新番号'];
@@ -25,12 +28,12 @@ function doPost(e) {
 
 function apiList(pass) {
   check_(pass);
-  return { entries: rows_(sheet_()), members: members_(memberSheet_()) };
+  return { entries: rows_(sheet_()), members: members_(memberSheet_()), admin: isAdmin_(pass) };
 }
 
 // メンバーの登録・色の変更。color が空なら削除
 function apiMember(pass, name, color) {
-  check_(pass);
+  admin_(pass);
   name = String(name || '').trim().slice(0, 20);
   color = String(color || '');
   if (!name || (color && !/^#[0-9a-f]{6}$/i.test(color))) throw new Error('INVALID');
@@ -88,7 +91,7 @@ function apiSave(pass, entry, base) {
 }
 
 function apiRemove(pass, id, base) {
-  check_(pass);
+  admin_(pass);
   locked_(function () {
     const sheet = sheet_();
     const list = rows_(sheet);
@@ -105,7 +108,22 @@ function book_() {
 
 function check_(pass) {
   if (PASSWORD === 'ここを変える') throw new Error('SETUP');
-  if (pass !== PASSWORD) throw new Error('AUTH');
+  if (normal_(pass) !== normal_(PASSWORD) && !isAdmin_(pass)) throw new Error('AUTH');
+}
+
+// 全角・半角や空白の違いは同じとみなす
+function normal_(s) {
+  return String(s || '').normalize('NFKC').replace(/\s/g, '');
+}
+
+function isAdmin_(pass) {
+  const admin = normal_(ADMIN_PASSWORD);
+  return admin !== '' && admin !== '管理者の合言葉' && admin !== normal_(PASSWORD) && normal_(pass) === admin;
+}
+
+function admin_(pass) {
+  check_(pass);
+  if (!isAdmin_(pass)) throw new Error('FORBIDDEN');
 }
 
 function locked_(fn) {

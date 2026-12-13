@@ -309,7 +309,7 @@ function renderMembers(){
 function renderLogin(){
   header('現場日報');
   $('main').innerHTML=`<img class="logo" src="${LOGO}" alt="株式会社アイバンズ">`+(pass?'<p class="empty">読み込み中です…</p><div class="pad"><button class="btn sec" data-reload>もう一度読み込む</button></div>'
-    :`<form id="login">${field('合言葉','pass','','password','required')}<button class="btn">開く</button></form>`);
+    :`<form id="login">${field('合言葉','pass','','text','required autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"')}<button class="btn">開く</button></form>`);
 }
 
 function entryText(e){
@@ -373,7 +373,7 @@ document.addEventListener('click',async ev=>{
 document.addEventListener('submit',async ev=>{
   ev.preventDefault();
   const f=Object.fromEntries(new FormData(ev.target));
-  if(ev.target.id==='login'){pass=f.pass;write(KEY+'-pass',pass);render();refresh();return}
+  if(ev.target.id==='login'){pass=f.pass.normalize('NFKC').replace(/\s/g,'');write(KEY+'-pass',pass);render();refresh();return}
   if(busy)return;
   if(ev.target.id==='member'){
     const name=f.name.trim();

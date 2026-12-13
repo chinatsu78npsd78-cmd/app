@@ -244,7 +244,7 @@ function renderCal(){
   }
   // 表示中の月の合計。色のライン1本を1日と数える（夜勤は2日にまたがっても1本）
   const workDays=n=>data.filter(e=>e.author===n&&e.date.startsWith(view.month)).length;
-  h+=`</div><p class="total">${m}月の合計日数</p>`+'<div class="legend">'+members.map(m=>`<span><i style="background:${esc(m.color)}"></i>${esc(m.name)} <b>${workDays(m.name)}日</b></span>`).join('')+'</div>';
+  h+=`</div><p class="total">${m}月の出勤日数</p>`+'<div class="legend">'+members.map(m=>`<span><i style="background:${esc(m.color)}"></i>${esc(m.name)} <b>${workDays(m.name)}日</b></span>`).join('')+'</div>';
   $('main').innerHTML=h;
 }
 function renderDay(){

@@ -93,11 +93,23 @@ textarea{min-height:96px;resize:vertical}
 .sheet i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px}
 .sheet .sum{margin-top:12px;font-size:13px;line-height:1.9}
 .sheet .sum span{display:inline-block;margin-right:16px}
+.person-page+.person-page{margin-top:28px}
+.person-page h2 b{font-size:20px}
+.sheet table.pcal{table-layout:fixed;margin-top:8px}
+.sheet .pcal th{text-align:center}
+.sheet .pcal td{height:84px;padding:2px 3px;font-size:10px;line-height:1.3}
+.sheet .pcal .red{color:var(--red)}
+.pcal .d{display:block;font-size:13px;font-weight:bold}
+.pcal .job{display:block;margin-top:3px;color:var(--text)}
+.pcal .job b{display:block;font-size:11px}
+.person-page .count{font-size:15px;font-weight:bold;text-align:right;margin-top:8px}
 @page{size:A4;margin:12mm}
 @media print{
   header,nav,.fab,#toast,.noprint{display:none!important}
   body{max-width:none;padding:0}
   .sheet{padding:0}
+  .person-page+.person-page{margin-top:0;break-before:page}
+  .sheet .pcal td{height:32mm}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   thead{display:table-header-group}
   tr{break-inside:avoid}
@@ -301,13 +313,36 @@ function renderPrint(){
   if(who&&!names.includes(who))names.push(who);
   const rows=month.filter(e=>!who||e.author===who);
   const note=e=>[e.helper&&`応援：${e.helper}`,e.memo,e.weather&&`天気：${e.weather}`,e.work&&`作業：${e.work}`,e.material&&`材料：${e.material}`].filter(Boolean).join('\n');
+  const style=view.style||'cal';
+  // スタッフごとのカレンダー（1人1ページ）
+  const first=new Date(y,m-1,1).getDay(),last=new Date(y,m,0).getDate();
+  const calPage=n=>{
+    const mine=e=>e.author===n;
+    const cells=Array.from({length:Math.ceil((first+last)/7)*7},(_,i)=>{
+      const day=i-first+1;
+      if(day<1||day>last)return '<td></td>';
+      const d=`${view.month}-${pad(day)}`;
+      const jobs=carried(d).filter(mine).map(e=>`<span class="job">〜${esc(e.end)} ${esc(e.site)}</span>`)
+        .concat(onDay(d).filter(mine).map(e=>`<span class="job"><b>${esc(e.site)}</b>${esc(e.start)}〜${esc(endText(e))}</span>`));
+      return `<td class="${i%7===0||HOL[d]?'red':''}"><span class="d">${day}</span>${HOL[d]||''}${jobs.join('')}</td>`;
+    });
+    let trs='';for(let i=0;i<cells.length;i+=7)trs+=`<tr>${cells.slice(i,i+7).join('')}</tr>`;
+    return `<section class="person-page"><h2>${y}年${m}月　<b>${esc(n)}</b></h2><p class="sub">株式会社アイバンズ</p>
+    <table class="pcal"><thead><tr>${[...'日月火水木金土'].map(w=>`<th>${w}</th>`).join('')}</tr></thead><tbody>${trs}</tbody></table>
+    <p class="count">出勤日数　${month.filter(mine).length}日</p></section>`;
+  };
+  const people=who?[who]:names.filter(n=>month.some(e=>e.author===n));
+  const table=`<h2>${y}年${m}月 現場予定・日報${who?`（${esc(who)}）`:''}</h2>
+  <p class="sub">株式会社アイバンズ</p>`;
   $('main').innerHTML=`<div class="pad noprint">
+  <label for="style">印刷の形</label><select id="style"><option value="cal">カレンダー（スタッフごと）</option><option value="table" ${style==='table'?'selected':''}>一覧の表</option></select>
   <label for="who">誰の分を印刷するか</label><select id="who"><option value="">全員</option>${names.map(n=>`<option ${n===who?'selected':''}>${esc(n)}</option>`).join('')}</select>
   <button class="btn" data-doprint>印刷する・PDFで保存</button></div>
-  <div class="sheet"><h2>${y}年${m}月 現場予定・日報${who?`（${esc(who)}）`:''}</h2>
-  <p class="sub">株式会社アイバンズ</p>
+  <div class="sheet">${style==='cal'
+    ?people.map(calPage).join('')||'<p class="empty">この月の登録はありません。</p>'
+    :table+`
   ${rows.length?`<table><thead><tr><th>日付</th><th>時間</th>${who?'':'<th>担当</th>'}<th>現場</th><th>応援・備考</th></tr></thead><tbody>${rows.map(e=>`<tr><td class="nw">${shortDate(e.date)}</td><td class="nw">${esc(e.start)}〜<br>${esc(endText(e))}</td>${who?'':`<td><i style="background:${colorOf(e.author)}"></i>${esc(e.author)}</td>`}<td>${esc(e.site)}</td><td>${esc(note(e))}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">この月の登録はありません。</p>'}
-  <div class="sum"><b>出勤日数</b><br>${(who?[who]:names).map(n=>`<span>${esc(n)} ${month.filter(e=>e.author===n).length}日</span>`).join('')}</div></div>`;
+  <div class="sum"><b>出勤日数</b><br>${(who?[who]:names).map(n=>`<span>${esc(n)} ${month.filter(e=>e.author===n).length}日</span>`).join('')}</div>`}</div>`;
 }
 
 const field=(label,name,value,type='text',attr='')=>`<label for="${name}">${label}</label><input id="${name}" name="${name}" type="${type}" value="${esc(value)}" ${attr}>`;
@@ -380,6 +415,7 @@ document.addEventListener('input',()=>{
 });
 document.addEventListener('change',ev=>{
   if(ev.target.id==='who'){view.who=ev.target.value;render()}
+  if(ev.target.id==='style'){view.style=ev.target.value;render()}
 });
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b)return;
